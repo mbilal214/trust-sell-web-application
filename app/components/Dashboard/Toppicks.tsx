@@ -3,7 +3,7 @@
 import Image from "next/image";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import defaultAds from "../../data/defaultAds"; // Import your actual ads data
+import defaultAds from "../../data/defaultAds";
 
 export type Ad = {
   id: string;
@@ -19,26 +19,35 @@ const TopPicks = () => {
   const router = useRouter();
   const [topPicks, setTopPicks] = useState<Ad[]>([]);
   const [visibleCount, setVisibleCount] = useState(4);
+  const [storedAds, setStoredAds] = useState<Ad[]>([]); // store localStorage ads safely
 
-  // Function to get random ads.
   const getRandomAds = (count: number, ads: Ad[]) => {
     const shuffled = [...ads].sort(() => 0.5 - Math.random());
     return shuffled.slice(0, count);
   };
 
+  // Read localStorage only on client and store in state
   useEffect(() => {
-    // Get stored ads from localStorage if available.
-    const storedAds: Ad[] = JSON.parse(localStorage.getItem("ads") || "[]");
-    // Combine with default ads.
-    const allAds = [...storedAds, ...defaultAds];
-    // Set initial random picks.
+    if (typeof window === "undefined") return;
+
+    let parsed: Ad[] = [];
+    try {
+      const raw = localStorage.getItem("ads") || "[]";
+      parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) parsed = [];
+    } catch {
+      parsed = [];
+    }
+    setStoredAds(parsed);
+
+    const allAds = [...parsed, ...defaultAds];
     setTopPicks(getRandomAds(visibleCount, allAds));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once on mount
 
   const handleViewMore = () => {
     const newCount = visibleCount + 4;
-    // Get stored ads again in case new ones were added.
-    const storedAds: Ad[] = JSON.parse(localStorage.getItem("ads") || "[]");
+    // use storedAds from state (already read on mount)
     const allAds = [...storedAds, ...defaultAds];
     setTopPicks(getRandomAds(newCount, allAds));
     setVisibleCount(newCount);
@@ -47,6 +56,9 @@ const TopPicks = () => {
   const handleAdClick = (ad: Ad) => {
     router.push(`/ad-details/${ad.id}`);
   };
+
+  // Use storedAds state instead of reading localStorage during render
+  const totalAdsCount = storedAds.length + defaultAds.length;
 
   return (
     <section className="w-full py-10 bg-white">
@@ -83,9 +95,7 @@ const TopPicks = () => {
           ))}
         </div>
 
-        {visibleCount <
-          [...defaultAds, ...JSON.parse(localStorage.getItem("ads") || "[]")]
-            .length && (
+        {visibleCount < totalAdsCount && (
           <div className="mt-6 text-center">
             <button
               onClick={handleViewMore}
